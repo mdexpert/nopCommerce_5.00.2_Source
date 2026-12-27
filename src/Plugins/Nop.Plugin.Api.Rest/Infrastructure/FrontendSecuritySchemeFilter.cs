@@ -28,7 +28,8 @@ public class FrontendSecuritySchemeFilter : IDocumentFilter
     public void Apply(OpenApiDocument document, DocumentFilterContext context)
     {
         //document filters run for every document the generator produces, so this one has to opt out
-        if (context.DocumentName != NopStartup.FrontendSwaggerGroup)
+        if (context.DocumentName != NopStartup.FrontendSwaggerGroup
+            && context.DocumentName != NopStartup.AndroidSwaggerGroup)
             return;
 
         var schemes = document.Components?.SecuritySchemes;

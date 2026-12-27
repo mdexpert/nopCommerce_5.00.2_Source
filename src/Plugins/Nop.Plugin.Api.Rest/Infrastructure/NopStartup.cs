@@ -23,6 +23,11 @@ namespace Nop.Plugin.Api.Rest.Infrastructure
         /// </summary>
         public static string FrontendSwaggerGroup => "api-frontend";
 
+        /// <summary>
+        /// Gets the Swagger document group name for the Android app API
+        /// </summary>
+        public static string AndroidSwaggerGroup => "api-android";
+
         public void ConfigureServices(IServiceCollection services, IConfiguration configuration)
         {
             // register memory cache used for rate limiting
@@ -38,11 +43,10 @@ namespace Nop.Plugin.Api.Rest.Infrastructure
             // Register Swagger for this plugin only. Keep route template under a plugin-specific prefix to avoid clashes.
             services.AddSwaggerGen(options =>
             {
-                // Two documents, split the same way the official nopCommerce Web API splits itself, so a
-                // client written against either one finds the paths it already knows under the same name.
-                // Which operations land in which document comes from ApiRestDefaults.IsFrontendPath, the
-                // same predicate the middleware enforces the scope with, so the published contract cannot
-                // promise a credential the runtime then refuses.
+                // Two official shaped documents plus one for the CoolMall Android app. Each document
+                // publishes only the operations its own clients call, and the inclusion predicate below
+                // is derived from the same path predicates the middleware enforces, so the published
+                // contract cannot promise a credential the runtime then refuses.
                 options.SwaggerDoc(BackendSwaggerGroup, new Microsoft.OpenApi.Models.OpenApiInfo
                 {
                     Title = "nopCommerce Web API for backend",
@@ -55,6 +59,13 @@ namespace Nop.Plugin.Api.Rest.Infrastructure
                     Title = "nopCommerce Web API for public store",
                     Version = "v1",
                     Description = FrontendDescription
+                });
+
+                options.SwaggerDoc(AndroidSwaggerGroup, new Microsoft.OpenApi.Models.OpenApiInfo
+                {
+                    Title = "Android App API",
+                    Version = "v1",
+                    Description = AndroidDescription
                 });
                 options.SchemaFilter<StoreProductOverviewSnakeCaseSchemaFilter>();
 
@@ -71,7 +82,14 @@ namespace Nop.Plugin.Api.Rest.Infrastructure
                         || actionDescriptor.ControllerTypeInfo.Assembly != typeof(ApiRestDefaults).Assembly)
                         return false;
 
-                    var isFrontend = ApiRestDefaults.IsFrontendPath(apiDescription.RelativePath);
+                    var relativePath = apiDescription.RelativePath ?? string.Empty;
+                    if (ApiRestDefaults.IsAndroidPath(relativePath))
+                        return documentName == AndroidSwaggerGroup;
+
+                    var isFrontend = ApiRestDefaults.IsFrontendPath(relativePath);
+
+                    if (documentName == AndroidSwaggerGroup)
+                        return false;
 
                     return documentName == FrontendSwaggerGroup ? isFrontend : !isFrontend;
                 });
@@ -127,7 +145,12 @@ namespace Nop.Plugin.Api.Rest.Infrastructure
             // middleware still treats them specially by skipping the credential check, which is what makes
             // them reachable without holding a credential in the first place.
             application.UseWhen(context =>
-                context.Request.Path.StartsWithSegments("/api/rest", StringComparison.OrdinalIgnoreCase),
+            {
+                var path = context.Request.Path.Value ?? string.Empty;
+                return ApiRestDefaults.IsApiPath(path)
+                    || ApiRestDefaults.IsTokenPath(path)
+                    || ApiRestDefaults.IsAndroidPath(path);
+            },
                 appBranch =>
             {
                 appBranch.UseMiddleware<ApiKeyRateLimitMiddleware>();
@@ -139,11 +162,12 @@ namespace Nop.Plugin.Api.Rest.Infrastructure
 
             application.UseSwaggerUI(c =>
             {
-                //registered twice on purpose: Swagger UI turns a second endpoint into the "Select a
+                //one entry per document: Swagger UI turns multiple endpoints into the "Select a
                 //definition" dropdown at the top of the page, which is how the official demo offers the
                 //backend and public store documents side by side without a separate page for each
                 c.SwaggerEndpoint($"/{ApiRestDefaults.SwaggerBackendJsonPath}", "nopCommerce Web API for backend v1");
                 c.SwaggerEndpoint($"/{ApiRestDefaults.SwaggerFrontendJsonPath}", "nopCommerce Web API for public store v1");
+                c.SwaggerEndpoint($"/{ApiRestDefaults.SwaggerAndroidJsonPath}", "Android App API v1");
                 c.RoutePrefix = "swagger/api-rest"; // URL: /swagger/api-rest
                 log?.LogInformation("SwaggerUI configured with RoutePrefix: {0}", c.RoutePrefix);
             });
@@ -220,6 +244,33 @@ namespace Nop.Plugin.Api.Rest.Infrastructure
             browsed, which is how the official public store API has the client identify itself. Send it
             on every storefront request. Omitting it leaves the store unfiltered, and a product that
             belongs to another store is reported as missing rather than returned.
+            """;
+
+        /// <summary>
+        /// Gets the description published at the top of the Android app document
+        /// </summary>
+        /// <remarks>
+        /// Written for the Android client: it uses the CoolMall response envelope and upstream paths,
+        /// while the data itself comes from this nopCommerce store.
+        /// </remarks>
+        private const string AndroidDescription = """
+            The API consumed by the CoolMall Android app. Paths and the response envelope follow the
+            upstream COOL-ADMIN contract so the app's Retrofit services keep their existing shapes, while
+            the data is projected from this nopCommerce catalog.
+
+            ## Response envelope
+
+            Every operation answers with `{"code": 1000, "data": ..., "message": "success"}`. List
+            operations put `list` and `pagination` (`total`, `size`, `page`) inside `data`; `page` is
+            one-based. A failure uses the same envelope with a non-1000 `code` and a message.
+
+            ## Getting a credential
+
+            - When "Require a credential for reads" is off, these endpoints can be called anonymously.
+            - When it is on, send **a customer token** as `Authorization: Bearer <token>`, obtained from
+              `POST /api/rest/customer/token`.
+
+            **The shared API key is refused here with 403**, so the mobile app never has to ship it.
             """;
 
         /// <summary>

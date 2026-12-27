@@ -38,6 +38,18 @@ namespace Nop.Plugin.Api.Rest.Infrastructure
 
             var relativePath = context.ApiDescription.RelativePath ?? string.Empty;
 
+            //Android endpoints are read operations shaped for the mobile app: anonymous while reads are
+            //unprotected, and customer token only once they are. The shared API key is never offered.
+            if (ApiRestDefaults.IsAndroidPath(relativePath))
+            {
+                //Android queries use POST for reads, so the mutation rule does not apply: only the
+                //read setting decides whether a customer token is needed.
+                if (GetSettings()?.RequireApiKeyForReads == true)
+                    operation.Security.Add(CreateRequirement(ApiRestDefaults.BearerSchemeId));
+
+                return;
+            }
+
             //the token endpoints are how a caller obtains a credential, so requiring one there would
             //make them unreachable
             if (!ApiRestDefaults.IsApiPath(relativePath) || ApiRestDefaults.IsTokenPath(relativePath))

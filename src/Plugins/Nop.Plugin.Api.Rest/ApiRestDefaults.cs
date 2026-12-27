@@ -35,11 +35,16 @@ public static class ApiRestDefaults
     /// Gets the relative path of the Swagger JSON document describing the public store API
     /// </summary>
     /// <remarks>
-    /// The Swagger UI page lists both documents in a "Select a definition" dropdown, the same as the
+    /// The Swagger UI page lists all documents in a "Select a definition" dropdown, the same as the
     /// official nopCommerce Web API demo. Neither document is served on its own page, because the choice
     /// between them belongs to whoever is integrating rather than to the URL.
     /// </remarks>
     public static string SwaggerFrontendJsonPath => "swagger/api-frontend/swagger.json";
+
+    /// <summary>
+    /// Gets the relative path of the Swagger JSON document describing the Android app API
+    /// </summary>
+    public static string SwaggerAndroidJsonPath => "swagger/api-android/swagger.json";
 
     /// <summary>
     /// Gets the identifier of the OpenAPI security scheme for the shared API key header
@@ -165,6 +170,15 @@ public static class ApiRestDefaults
     public static string StorefrontScopeRoutePrefix => "api/rest/store";
 
     /// <summary>
+    /// Gets the route prefix of the endpoints shaped for the CoolMall Android app
+    /// </summary>
+    /// <remarks>
+    /// These paths mirror the upstream COOL-ADMIN contract (for example <c>admin/app/goods/page</c>)
+    /// so the Android Retrofit services can call this server without changing their paths.
+    /// </remarks>
+    public static string AndroidRoutePrefix => "admin/app";
+
+    /// <summary>
     /// Gets the name of the header a public store client sends to name the store it is browsing
     /// </summary>
     /// <remarks>
@@ -229,6 +243,14 @@ public static class ApiRestDefaults
     /// <returns>True when the path is a public store projection</returns>
     public static bool IsStorefrontScopePath(string path)
         => Normalize(path).StartsWith(StorefrontScopeRoutePrefix, StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// Checks whether a path belongs to the Android app API
+    /// </summary>
+    /// <param name="path">Request path or relative API path</param>
+    /// <returns>True when the path is an Android app endpoint</returns>
+    public static bool IsAndroidPath(string path)
+        => Normalize(path).StartsWith(AndroidRoutePrefix, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Checks whether a path belongs to the public store side of the API

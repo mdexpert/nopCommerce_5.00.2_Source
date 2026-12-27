@@ -40,7 +40,8 @@ namespace Nop.Plugin.Api.Rest.Infrastructure
             // swagger UI and its JSON document are served from root level paths, so they never reach this
             // middleware and need no exemption here.
             var path = context.Request.Path.Value ?? string.Empty;
-            if (!ApiRestDefaults.IsApiPath(path) && !ApiRestDefaults.IsTokenPath(path))
+            var isAndroidPath = ApiRestDefaults.IsAndroidPath(path);
+            if (!ApiRestDefaults.IsApiPath(path) && !ApiRestDefaults.IsTokenPath(path) && !isAndroidPath)
             {
                 await _next(context);
                 return;
@@ -50,7 +51,10 @@ namespace Nop.Plugin.Api.Rest.Infrastructure
             var isTokenPath = ApiRestDefaults.IsTokenPath(path);
             var isCustomerCredential = HasCustomerCredential(isAuthenticated);
             var readsProtected = RequiresApiKeyForReads(context);
-            var requiresApiKey = !isTokenPath
+
+            // Android endpoints are read operations carried over POST, so the mutation rule that
+            // guards /api/rest does not apply: they follow the public store read setting instead.
+            var requiresApiKey = !isTokenPath && !isAndroidPath
                 && ApiRestDefaults.RequiresApiKey(context.Request.Method, readsProtected);
 
             // The two scopes are kept apart in both directions, mirroring the official nopCommerce Web
@@ -74,7 +78,7 @@ namespace Nop.Plugin.Api.Rest.Infrastructure
             if (!isTokenPath)
             {
                 var needsCustomerToken = ApiRestDefaults.IsCustomerScopePath(path)
-                    || (ApiRestDefaults.IsStorefrontScopePath(path) && readsProtected);
+                    || ((ApiRestDefaults.IsStorefrontScopePath(path) || isAndroidPath) && readsProtected);
 
                 if (isCustomerCredential && ApiRestDefaults.IsAdminApiPath(path))
                 {
@@ -101,7 +105,7 @@ namespace Nop.Plugin.Api.Rest.Infrastructure
                 //is how it ends up in the wild. An anonymous caller is not refused here: it falls through
                 //to the read rule below, which is what lets a visitor browse while reads are unprotected
                 //and turns them away with a 401 once they are not.
-                if (ApiRestDefaults.IsStorefrontScopePath(path)
+                if ((ApiRestDefaults.IsStorefrontScopePath(path) || isAndroidPath)
                     && isAuthenticated.Succeeded && !isCustomerCredential)
                 {
                     context.Response.StatusCode = (int)HttpStatusCode.Forbidden;
@@ -141,6 +145,16 @@ namespace Nop.Plugin.Api.Rest.Infrastructure
                 await context.Response.WriteAsJsonAsync(new
                 {
                     error = "API key missing or invalid. Send it in the 'X-Api-Key' header, or get a bearer token from POST /api/rest/token and send that as 'Authorization: Bearer <token>'."
+                });
+                return;
+            }
+
+            if (isAndroidPath && readsProtected && !isAuthenticated.Succeeded)
+            {
+                context.Response.StatusCode = (int)HttpStatusCode.Unauthorized;
+                await context.Response.WriteAsJsonAsync(new
+                {
+                    error = "A customer token is required. Obtain one from POST /api/rest/customer/token and send it as 'Authorization: Bearer <token>'."
                 });
                 return;
             }
