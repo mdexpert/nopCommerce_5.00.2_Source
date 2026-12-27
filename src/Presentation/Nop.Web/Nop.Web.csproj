@@ -119,5 +119,6 @@
       
       More details here: https://docs.microsoft.com/en-us/dotnet/standard/garbage-collection/fundamentals#concurrent-garbage-collection-->
     <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+    <UserSecretsId>bd966fd0-633f-4aaa-b69d-0793f73e6761</UserSecretsId>
   </PropertyGroup>
 </Project>
