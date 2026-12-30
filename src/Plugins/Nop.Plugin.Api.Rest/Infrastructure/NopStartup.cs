@@ -260,9 +260,10 @@ namespace Nop.Plugin.Api.Rest.Infrastructure
 
             ## Response envelope
 
-            Every operation answers with `{"code": 1000, "data": ..., "message": "success"}`. List
-            operations put `list` and `pagination` (`total`, `size`, `page`) inside `data`; `page` is
-            one-based. A failure uses the same envelope with a non-1000 `code` and a message.
+            Every operation answers with `{"code": 1000, "data": ..., "message": "success"}`. Paged
+            queries put `list` and `pagination` (`total`, `size`, `page`) inside `data`; `page` is
+            one-based. Unpaged lists such as `POST /app/goods/type/list` put a bare array in `data`.
+            A failure uses the same envelope with a non-1000 `code` and a message.
 
             ## Getting a credential
 

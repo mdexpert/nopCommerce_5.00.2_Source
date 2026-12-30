@@ -5,6 +5,24 @@ using SystemTextJsonPropertyName = System.Text.Json.Serialization.JsonPropertyNa
 namespace Nop.Plugin.Api.Rest.Models.Android;
 
 /// <summary>
+/// Represents the response envelope used by the CoolMall Android app for non-paged operations
+/// </summary>
+public class AndroidResponse<T>
+{
+    [JsonProperty("code")]
+    [SystemTextJsonPropertyName("code")]
+    public int Code { get; set; } = 1000;
+
+    [JsonProperty("data")]
+    [SystemTextJsonPropertyName("data")]
+    public T Data { get; set; } = default!;
+
+    [JsonProperty("message")]
+    [SystemTextJsonPropertyName("message")]
+    public string Message { get; set; } = "success";
+}
+
+/// <summary>
 /// Represents the response envelope used by the CoolMall Android app
 /// </summary>
 public class AndroidPagedResponse<T>
@@ -132,6 +150,27 @@ public class AndroidAppGoodsDto
     [SystemTextJsonPropertyName("description")]
     public string Description { get; set; } = string.Empty;
 
+    /// <summary>
+    /// Gets or sets the main product picture URL
+    /// </summary>
+    [JsonProperty("mainPic")]
+    [SystemTextJsonPropertyName("mainPic")]
+    public string MainPic { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the product gallery picture URLs
+    /// </summary>
+    [JsonProperty("pics")]
+    [SystemTextJsonPropertyName("pics")]
+    public IList<string> Pics { get; set; } = new List<string>();
+
+    /// <summary>
+    /// Gets or sets the product detail picture URLs
+    /// </summary>
+    [JsonProperty("contentPics")]
+    [SystemTextJsonPropertyName("contentPics")]
+    public IList<string> ContentPics { get; set; } = new List<string>();
+
     [JsonProperty("status")]
     [SystemTextJsonPropertyName("status")]
     public int Status { get; set; }
@@ -155,4 +194,48 @@ public class AndroidAppGoodsDto
     [JsonProperty("tagColor")]
     [SystemTextJsonPropertyName("tagColor")]
     public string? TagColor { get; set; }
+}
+
+/// <summary>
+/// Represents a goods type (category) as the CoolMall Android app expects it, projected from a nopCommerce category
+/// </summary>
+public class AndroidAppGoodsTypeDto
+{
+    [JsonProperty("id")]
+    [SystemTextJsonPropertyName("id")]
+    public int Id { get; set; }
+
+    [JsonProperty("createTime")]
+    [SystemTextJsonPropertyName("createTime")]
+    public string CreateTime { get; set; } = string.Empty;
+
+    [JsonProperty("updateTime")]
+    [SystemTextJsonPropertyName("updateTime")]
+    public string UpdateTime { get; set; } = string.Empty;
+
+    [JsonProperty("name")]
+    [SystemTextJsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the parent type identifier, null for a root type
+    /// </summary>
+    [JsonProperty("parentId")]
+    [SystemTextJsonPropertyName("parentId")]
+    public int? ParentId { get; set; }
+
+    [JsonProperty("sortNum")]
+    [SystemTextJsonPropertyName("sortNum")]
+    public int SortNum { get; set; }
+
+    /// <summary>
+    /// Gets or sets the absolute category picture URL, null when no picture is assigned
+    /// </summary>
+    [JsonProperty("pic")]
+    [SystemTextJsonPropertyName("pic")]
+    public string? Pic { get; set; }
+
+    [JsonProperty("status")]
+    [SystemTextJsonPropertyName("status")]
+    public int Status { get; set; }
 }

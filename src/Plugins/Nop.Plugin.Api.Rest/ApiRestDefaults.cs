@@ -179,6 +179,15 @@ public static class ApiRestDefaults
     public static string AndroidRoutePrefix => "admin/app";
 
     /// <summary>
+    /// Gets the second route prefix used by the app's upstream paths
+    /// </summary>
+    /// <remarks>
+    /// Some Retrofit services call paths rooted at <c>app</c> rather than <c>admin/app</c>
+    /// (for example <c>app/goods/type/list</c>), so both spellings belong to the Android API.
+    /// </remarks>
+    public static string AndroidAppRoutePrefix => "app";
+
+    /// <summary>
     /// Gets the name of the header a public store client sends to name the store it is browsing
     /// </summary>
     /// <remarks>
@@ -250,7 +259,12 @@ public static class ApiRestDefaults
     /// <param name="path">Request path or relative API path</param>
     /// <returns>True when the path is an Android app endpoint</returns>
     public static bool IsAndroidPath(string path)
-        => Normalize(path).StartsWith(AndroidRoutePrefix, StringComparison.OrdinalIgnoreCase);
+    {
+        var normalized = Normalize(path);
+
+        return HasSegmentPrefix(normalized, AndroidRoutePrefix)
+            || HasSegmentPrefix(normalized, AndroidAppRoutePrefix);
+    }
 
     /// <summary>
     /// Checks whether a path belongs to the public store side of the API
@@ -350,6 +364,19 @@ public static class ApiRestDefaults
         => requireApiKeyForReads
             ? ["GET", "POST", "PUT", "PATCH", "DELETE", "HEAD", "OPTIONS", "TRACE"]
             : ["POST", "PUT", "PATCH", "DELETE"];
+
+    /// <summary>
+    /// Checks whether a normalized path starts with a whole segment prefix
+    /// </summary>
+    /// <param name="normalizedPath">Normalized path</param>
+    /// <param name="prefix">Prefix without leading or trailing slashes</param>
+    /// <returns>True when the path is the prefix itself or nested under it</returns>
+    /// <remarks>
+    /// Comparing on a segment boundary keeps <c>app</c> from matching unrelated paths such as <c>apple</c>.
+    /// </remarks>
+    private static bool HasSegmentPrefix(string normalizedPath, string prefix)
+        => normalizedPath.Equals(prefix, StringComparison.OrdinalIgnoreCase)
+            || normalizedPath.StartsWith(prefix + "/", StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
     /// Trims the leading and trailing slashes so that request paths and relative API paths compare equally
