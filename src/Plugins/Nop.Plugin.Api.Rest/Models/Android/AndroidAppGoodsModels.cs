@@ -239,3 +239,163 @@ public class AndroidAppGoodsTypeDto
     [SystemTextJsonPropertyName("status")]
     public int Status { get; set; }
 }
+
+/// <summary>
+/// Represents a goods spec (SKU/variant) as the CoolMall Android app expects it, projected from a nopCommerce product attribute combination
+/// </summary>
+public class AndroidAppGoodsSpecDto
+{
+    [JsonProperty("id")]
+    [SystemTextJsonPropertyName("id")]
+    public int Id { get; set; }
+
+    [JsonProperty("createTime")]
+    [SystemTextJsonPropertyName("createTime")]
+    public string CreateTime { get; set; } = string.Empty;
+
+    [JsonProperty("updateTime")]
+    [SystemTextJsonPropertyName("updateTime")]
+    public string UpdateTime { get; set; } = string.Empty;
+
+    [JsonProperty("goodsId")]
+    [SystemTextJsonPropertyName("goodsId")]
+    public int GoodsId { get; set; }
+
+    [JsonProperty("name")]
+    [SystemTextJsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    [JsonProperty("price")]
+    [SystemTextJsonPropertyName("price")]
+    public decimal Price { get; set; }
+
+    [JsonProperty("stock")]
+    [SystemTextJsonPropertyName("stock")]
+    public int Stock { get; set; }
+
+    [JsonProperty("sortNum")]
+    [SystemTextJsonPropertyName("sortNum")]
+    public int SortNum { get; set; }
+
+    [JsonProperty("images")]
+    [SystemTextJsonPropertyName("images")]
+    public IList<string> Images { get; set; } = new List<string>();
+}
+
+/// <summary>
+/// Represents a single goods detail as the CoolMall Android app expects it, projected from a nopCommerce product including its specs
+/// </summary>
+public class AndroidAppGoodsDetailDto
+{
+    [JsonProperty("id")]
+    [SystemTextJsonPropertyName("id")]
+    public int Id { get; set; }
+
+    [JsonProperty("createTime")]
+    [SystemTextJsonPropertyName("createTime")]
+    public string CreateTime { get; set; } = string.Empty;
+
+    [JsonProperty("updateTime")]
+    [SystemTextJsonPropertyName("updateTime")]
+    public string UpdateTime { get; set; } = string.Empty;
+
+    [JsonProperty("typeId")]
+    [SystemTextJsonPropertyName("typeId")]
+    public int TypeId { get; set; }
+
+    [JsonProperty("title")]
+    [SystemTextJsonPropertyName("title")]
+    public string Title { get; set; } = string.Empty;
+
+    [JsonProperty("subTitle")]
+    [SystemTextJsonPropertyName("subTitle")]
+    public string SubTitle { get; set; } = string.Empty;
+
+    [JsonProperty("mainPic")]
+    [SystemTextJsonPropertyName("mainPic")]
+    public string MainPic { get; set; } = string.Empty;
+
+    [JsonProperty("pics")]
+    [SystemTextJsonPropertyName("pics")]
+    public IList<string> Pics { get; set; } = new List<string>();
+
+    [JsonProperty("price")]
+    [SystemTextJsonPropertyName("price")]
+    public decimal Price { get; set; }
+
+    [JsonProperty("sold")]
+    [SystemTextJsonPropertyName("sold")]
+    public int Sold { get; set; }
+
+    [JsonProperty("content")]
+    [SystemTextJsonPropertyName("content")]
+    public string Content { get; set; } = string.Empty;
+
+    [JsonProperty("contentPics")]
+    [SystemTextJsonPropertyName("contentPics")]
+    public IList<string> ContentPics { get; set; } = new List<string>();
+
+    [JsonProperty("recommend")]
+    [SystemTextJsonPropertyName("recommend")]
+    public bool Recommend { get; set; }
+
+    [JsonProperty("featured")]
+    [SystemTextJsonPropertyName("featured")]
+    public bool Featured { get; set; }
+
+    [JsonProperty("status")]
+    [SystemTextJsonPropertyName("status")]
+    public int Status { get; set; }
+
+    [JsonProperty("sortNum")]
+    [SystemTextJsonPropertyName("sortNum")]
+    public int SortNum { get; set; }
+
+    [JsonProperty("specs")]
+    [SystemTextJsonPropertyName("specs")]
+    public IList<AndroidAppGoodsSpecDto> Specs { get; set; } = new List<AndroidAppGoodsSpecDto>();
+}
+
+/// <summary>
+/// Represents a single goods type detail as the CoolMall Android app expects it, projected from a nopCommerce category
+/// </summary>
+public class AndroidAppGoodsTypeDetailDto
+{
+    [JsonProperty("id")]
+    [SystemTextJsonPropertyName("id")]
+    public int Id { get; set; }
+
+    [JsonProperty("createTime")]
+    [SystemTextJsonPropertyName("createTime")]
+    public string CreateTime { get; set; } = string.Empty;
+
+    [JsonProperty("updateTime")]
+    [SystemTextJsonPropertyName("updateTime")]
+    public string UpdateTime { get; set; } = string.Empty;
+
+    [JsonProperty("name")]
+    [SystemTextJsonPropertyName("name")]
+    public string Name { get; set; } = string.Empty;
+
+    /// <summary>
+    /// Gets or sets the parent type identifier, null for a root type
+    /// </summary>
+    [JsonProperty("parentId")]
+    [SystemTextJsonPropertyName("parentId")]
+    public int? ParentId { get; set; }
+
+    [JsonProperty("sortNum")]
+    [SystemTextJsonPropertyName("sortNum")]
+    public int SortNum { get; set; }
+
+    /// <summary>
+    /// Gets or sets the absolute category picture URL, null when no picture is assigned
+    /// </summary>
+    [JsonProperty("pic")]
+    [SystemTextJsonPropertyName("pic")]
+    public string? Pic { get; set; }
+
+    [JsonProperty("status")]
+    [SystemTextJsonPropertyName("status")]
+    public int Status { get; set; }
+}

@@ -34,17 +34,19 @@ public class AndroidAppGoodsController : ControllerBase
     private readonly IProductService _productService;
     private readonly ICategoryService _categoryService;
     private readonly IPictureService _pictureService;
+    private readonly IProductAttributeService _productAttributeService;
 
     #endregion
 
     #region Ctor
 
     public AndroidAppGoodsController(IProductService productService, ICategoryService categoryService,
-        IPictureService pictureService)
+        IPictureService pictureService, IProductAttributeService productAttributeService)
     {
         _productService = productService;
         _categoryService = categoryService;
         _pictureService = pictureService;
+        _productAttributeService = productAttributeService;
     }
 
     #endregion
@@ -189,6 +191,169 @@ public class AndroidAppGoodsController : ControllerBase
             Code = 1000,
             Message = "success",
             Data = items
+        });
+    }
+
+    /// <summary>
+    /// Returns a single goods detail by id (upstream operation <c>admin/goods/info/info</c> / <c>app/goods/info/info</c>)
+    /// </summary>
+    /// <param name="id">Product identifier</param>
+    [HttpGet("~/admin/goods/info/info")]
+    [HttpGet("~/app/goods/info/info")]
+    [ProducesResponseType(typeof(AndroidResponse<AndroidAppGoodsDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AndroidResponse<AndroidAppGoodsDetailDto>), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<AndroidResponse<AndroidAppGoodsDetailDto>>> GoodsDetail(int id)
+    {
+        var product = await _productService.GetProductByIdAsync(id);
+        if (product == null)
+            return NotFound(new AndroidResponse<AndroidAppGoodsDetailDto>
+            {
+                Code = 404,
+                Message = "product not found",
+                Data = default!
+            });
+
+        //absolute URLs are required because the Android image loader cannot resolve relative paths
+        var storeLocation = $"{Request.Scheme}://{Request.Host}/";
+        if (!storeLocation.EndsWith("/"))
+            storeLocation += "/";
+
+        var pictureUrls = new List<string>();
+        var pictures = await _pictureService.GetPicturesByProductIdAsync(product.Id);
+        foreach (var picture in pictures)
+        {
+            var (url, _) = await _pictureService.GetPictureUrlAsync(
+                picture, showDefaultPicture: false, storeLocation: storeLocation);
+            if (!string.IsNullOrWhiteSpace(url))
+                pictureUrls.Add(url);
+        }
+
+        var contentPics = ExtractContentPictures(product.FullDescription, storeLocation);
+        if (contentPics.Count == 0)
+            contentPics = pictureUrls;
+
+        //specs projected from product attribute combinations (empty when none are defined)
+        var specs = new List<AndroidAppGoodsSpecDto>();
+
+        var detail = new AndroidAppGoodsDetailDto
+        {
+            Id = product.Id,
+            CreateTime = product.CreatedOnUtc.ToString("yyyy-MM-dd HH:mm:ss"),
+            UpdateTime = product.UpdatedOnUtc.ToString("yyyy-MM-dd HH:mm:ss"),
+            TypeId = 0,
+            Title = product.Name,
+            SubTitle = string.Empty,
+            MainPic = pictureUrls.FirstOrDefault() ?? string.Empty,
+            Pics = pictureUrls,
+            Price = product.Price,
+            Sold = 0,
+            Content = product.FullDescription ?? string.Empty,
+            ContentPics = contentPics,
+            Recommend = false,
+            Featured = false,
+            Status = product.Published ? 1 : 0,
+            SortNum = product.DisplayOrder,
+            Specs = specs
+        };
+
+        return Ok(new AndroidResponse<AndroidAppGoodsDetailDto>
+        {
+            Code = 1000,
+            Message = "success",
+            Data = detail
+        });
+    }
+
+    /// <summary>
+    /// Returns a single goods type detail by id (upstream operation <c>admin/goods/type/info</c> / <c>app/goods/type/info</c>)
+    /// </summary>
+    /// <param name="id">Category identifier</param>
+    [HttpGet("~/admin/goods/type/info")]
+    [HttpGet("~/app/goods/type/info")]
+    [ProducesResponseType(typeof(AndroidResponse<AndroidAppGoodsTypeDetailDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AndroidResponse<AndroidAppGoodsTypeDetailDto>), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<AndroidResponse<AndroidAppGoodsTypeDetailDto>>> GoodsTypeDetail(int id)
+    {
+        var category = await _categoryService.GetCategoryByIdAsync(id);
+        if (category == null)
+            return NotFound(new AndroidResponse<AndroidAppGoodsTypeDetailDto>
+            {
+                Code = 404,
+                Message = "category not found",
+                Data = default!
+            });
+
+        //absolute URLs are required because the Android image loader cannot resolve relative paths
+        var storeLocation = $"{Request.Scheme}://{Request.Host}/";
+        if (!storeLocation.EndsWith("/"))
+            storeLocation += "/";
+
+        string? pic = null;
+        if (category.PictureId > 0)
+        {
+            var url = await _pictureService.GetPictureUrlAsync(category.PictureId,
+                showDefaultPicture: false, storeLocation: storeLocation);
+            if (!string.IsNullOrWhiteSpace(url))
+                pic = url;
+        }
+
+        var detail = new AndroidAppGoodsTypeDetailDto
+        {
+            Id = category.Id,
+            CreateTime = category.CreatedOnUtc.ToString("yyyy-MM-dd HH:mm:ss"),
+            UpdateTime = category.UpdatedOnUtc.ToString("yyyy-MM-dd HH:mm:ss"),
+            Name = category.Name,
+            ParentId = category.ParentCategoryId > 0 ? category.ParentCategoryId : null,
+            SortNum = category.DisplayOrder,
+            Pic = pic,
+            Status = category.Published ? 1 : 0
+        };
+
+        return Ok(new AndroidResponse<AndroidAppGoodsTypeDetailDto>
+        {
+            Code = 1000,
+            Message = "success",
+            Data = detail
+        });
+    }
+
+    /// <summary>
+    /// Returns a single goods spec (SKU/variant) detail by id (upstream operation <c>admin/goods/spec/info</c> / <c>app/goods/spec/info</c>)
+    /// </summary>
+    /// <param name="id">Product attribute combination identifier</param>
+    [HttpGet("~/admin/goods/spec/info")]
+    [HttpGet("~/app/goods/spec/info")]
+    [ProducesResponseType(typeof(AndroidResponse<AndroidAppGoodsSpecDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AndroidResponse<AndroidAppGoodsSpecDto>), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<AndroidResponse<AndroidAppGoodsSpecDto>>> GoodsSpecDetail(int id)
+    {
+        var combination = await _productAttributeService.GetProductAttributeCombinationByIdAsync(id);
+        if (combination == null)
+            return NotFound(new AndroidResponse<AndroidAppGoodsSpecDto>
+            {
+                Code = 404,
+                Message = "spec not found",
+                Data = default!
+            });
+
+        var spec = new AndroidAppGoodsSpecDto
+        {
+            Id = combination.Id,
+            CreateTime = string.Empty,
+            UpdateTime = string.Empty,
+            GoodsId = combination.ProductId,
+            Name = combination.Sku,
+            Price = combination.OverriddenPrice ?? decimal.Zero,
+            Stock = combination.StockQuantity,
+            SortNum = 0,
+            Images = new List<string>()
+        };
+
+        return Ok(new AndroidResponse<AndroidAppGoodsSpecDto>
+        {
+            Code = 1000,
+            Message = "success",
+            Data = spec
         });
     }
 
