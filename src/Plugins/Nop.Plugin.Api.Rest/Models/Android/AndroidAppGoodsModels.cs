@@ -108,9 +108,13 @@ public class AndroidAppGoodsPageRequest
     /// <summary>
     /// Gets or sets an optional status filter; only published products are ever returned
     /// </summary>
-    [JsonProperty("status")]
-    [SystemTextJsonPropertyName("status")]
-    public int? Status { get; set; }
+}
+
+public class AndroidAppGoodsSpecListRequest
+{
+    [JsonProperty("goodsId")]
+    [SystemTextJsonPropertyName("goodsId")]
+    public int GoodsId { get; set; }
 }
 
 /// <summary>

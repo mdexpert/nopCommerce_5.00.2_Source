@@ -1,9 +1,10 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Mvc;
 using Nop.Core.Domain.Catalog;
+using Nop.Core.Domain.Common;
 using Nop.Core.Domain.Customers;
 using Nop.Core.Domain.Orders;
 using Nop.Plugin.Api.Rest.Infrastructure;
@@ -84,8 +85,51 @@ public class CustomerMeController : ControllerBase
         return Ok(addresses.Select(a => a.ToDto()).ToList());
     }
 
-    /// <summary>
-    /// Returns the orders the customer the token was issued to has placed
+        /// <summary>
+        /// Adds an address for the customer the token was issued to
+        /// </summary>
+        [HttpPost("addresses")]
+        public async Task<ActionResult<AddressDto>> AddAddress([FromBody] AddressDto request)
+        {
+            var customer = await GetCurrentCustomerAsync();
+            if (customer == null) return NotFound();
+            if (request == null) return BadRequest();
+
+            var address = new Address
+            {
+                FirstName = request.FirstName,
+                LastName = request.LastName,
+                Email = request.Email,
+                Company = request.Company,
+                CountryId = request.CountryId,
+                StateProvinceId = request.StateProvinceId,
+                City = request.City,
+                Address1 = request.Address1,
+                Address2 = request.Address2,
+                ZipPostalCode = request.ZipPostalCode,
+                PhoneNumber = request.PhoneNumber,
+                FaxNumber = request.FaxNumber
+            };
+            await _customerService.InsertCustomerAddressAsync(customer, address);
+            return Ok(address.ToDto());
+        }
+
+        /// <summary>
+        /// Deletes an address of the customer the token was issued to
+        /// </summary>
+        [HttpDelete("addresses/{id:int}")]
+        public async Task<IActionResult> DeleteAddress(int id)
+        {
+            var customer = await GetCurrentCustomerAsync();
+            if (customer == null) return NotFound();
+
+            var address = (await _customerService.GetAddressesByCustomerIdAsync(customer.Id)).FirstOrDefault(a => a.Id == id);
+            if (address == null) return NotFound();
+
+            await _customerService.RemoveCustomerAddressAsync(customer, address);
+            return NoContent();
+        }
+
     /// </summary>
     /// <param name="pageIndex">Zero based page index</param>
     /// <param name="pageSize">Page size, capped at 200</param>

@@ -7,8 +7,10 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Mvc;
 using Nop.Core;
 using Nop.Core.Domain.Catalog;
+using Nop.Core.Domain.Discounts;
 using Nop.Plugin.Api.Rest.Models.Android;
 using Nop.Services.Catalog;
+using Nop.Services.Discounts;
 using Nop.Services.Media;
 
 namespace Nop.Plugin.Api.Rest.Controllers;
@@ -35,18 +37,23 @@ public class AndroidAppGoodsController : ControllerBase
     private readonly ICategoryService _categoryService;
     private readonly IPictureService _pictureService;
     private readonly IProductAttributeService _productAttributeService;
+    private readonly IDiscountService _discountService;
+    private readonly IProductReviewService _productReviewService;
 
     #endregion
 
     #region Ctor
 
     public AndroidAppGoodsController(IProductService productService, ICategoryService categoryService,
-        IPictureService pictureService, IProductAttributeService productAttributeService)
+        IPictureService pictureService, IProductAttributeService productAttributeService,
+        IDiscountService discountService, IProductReviewService productReviewService)
     {
         _productService = productService;
         _categoryService = categoryService;
         _pictureService = pictureService;
         _productAttributeService = productAttributeService;
+        _discountService = discountService;
+        _productReviewService = productReviewService;
     }
 
     #endregion
@@ -213,54 +220,51 @@ public class AndroidAppGoodsController : ControllerBase
                 Data = default!
             });
 
-        //absolute URLs are required because the Android image loader cannot resolve relative paths
-        var storeLocation = $"{Request.Scheme}://{Request.Host}/";
-        if (!storeLocation.EndsWith("/"))
-            storeLocation += "/";
-
-        var pictureUrls = new List<string>();
-        var pictures = await _pictureService.GetPicturesByProductIdAsync(product.Id);
-        foreach (var picture in pictures)
-        {
-            var (url, _) = await _pictureService.GetPictureUrlAsync(
-                picture, showDefaultPicture: false, storeLocation: storeLocation);
-            if (!string.IsNullOrWhiteSpace(url))
-                pictureUrls.Add(url);
-        }
-
-        var contentPics = ExtractContentPictures(product.FullDescription, storeLocation);
-        if (contentPics.Count == 0)
-            contentPics = pictureUrls;
-
-        //specs projected from product attribute combinations (empty when none are defined)
-        var specs = new List<AndroidAppGoodsSpecDto>();
-
-        var detail = new AndroidAppGoodsDetailDto
-        {
-            Id = product.Id,
-            CreateTime = product.CreatedOnUtc.ToString("yyyy-MM-dd HH:mm:ss"),
-            UpdateTime = product.UpdatedOnUtc.ToString("yyyy-MM-dd HH:mm:ss"),
-            TypeId = 0,
-            Title = product.Name,
-            SubTitle = string.Empty,
-            MainPic = pictureUrls.FirstOrDefault() ?? string.Empty,
-            Pics = pictureUrls,
-            Price = product.Price,
-            Sold = 0,
-            Content = product.FullDescription ?? string.Empty,
-            ContentPics = contentPics,
-            Recommend = false,
-            Featured = false,
-            Status = product.Published ? 1 : 0,
-            SortNum = product.DisplayOrder,
-            Specs = specs
-        };
+        var detail = await BuildGoodsDetailDtoAsync(product);
 
         return Ok(new AndroidResponse<AndroidAppGoodsDetailDto>
         {
             Code = 1000,
             Message = "success",
             Data = detail
+        });
+    }
+
+    /// <summary>
+    /// Returns the page data for a single goods (upstream operation <c>page/goodsDetail</c>): the product
+    /// detail plus the coupons and comments of that product
+    /// </summary>
+    /// <param name="goodsId">Product identifier</param>
+    [HttpGet("~/app/page/goodsDetail")]
+    [HttpGet("~/admin/page/goodsDetail")]
+    [ProducesResponseType(typeof(AndroidResponse<AndroidAppGoodsDetailPageDto>), StatusCodes.Status200OK)]
+    [ProducesResponseType(typeof(AndroidResponse<AndroidAppGoodsDetailPageDto>), StatusCodes.Status404NotFound)]
+    public async Task<ActionResult<AndroidResponse<AndroidAppGoodsDetailPageDto>>> GoodsDetailPage(
+        [FromQuery] long goodsId)
+    {
+        var product = await _productService.GetProductByIdAsync((int)goodsId);
+        if (product == null)
+            return NotFound(new AndroidResponse<AndroidAppGoodsDetailPageDto>
+            {
+                Code = 404,
+                Message = "product not found",
+                Data = default!
+            });
+
+        var detail = await BuildGoodsDetailDtoAsync(product);
+        var coupons = await GetCouponsAsync(product);
+        var comments = await GetCommentsAsync(goodsId);
+
+        return Ok(new AndroidResponse<AndroidAppGoodsDetailPageDto>
+        {
+            Code = 1000,
+            Message = "success",
+            Data = new AndroidAppGoodsDetailPageDto
+            {
+                GoodsInfo = detail,
+                Coupon = coupons,
+                Comment = comments
+            }
         });
     }
 
@@ -318,6 +322,51 @@ public class AndroidAppGoodsController : ControllerBase
     }
 
     /// <summary>
+    /// Returns the list of specs (SKU/variants) for a goods (upstream operation admin/goods/spec/list / app/goods/spec/list)
+    /// </summary>
+    [HttpPost("~/admin/goods/spec/list")]
+    [HttpPost("~/app/goods/spec/list")]
+    [ProducesResponseType(typeof(AndroidResponse<IList<AndroidAppGoodsSpecDto>>), StatusCodes.Status200OK)]
+    public async Task<ActionResult<AndroidResponse<IList<AndroidAppGoodsSpecDto>>>> SpecList(
+        [FromBody] AndroidAppGoodsSpecListRequest? request)
+    {
+        request ??= new AndroidAppGoodsSpecListRequest();
+        var product = await _productService.GetProductByIdAsync(request.GoodsId);
+        if (product == null)
+            return NotFound(new AndroidResponse<IList<AndroidAppGoodsSpecDto>>
+            {
+                Code = 404,
+                Message = "product not found",
+                Data = default!
+            });
+
+        var combinations = await _productAttributeService.GetAllProductAttributeCombinationsAsync(product.Id);
+        var items = new List<AndroidAppGoodsSpecDto>();
+        foreach (var combination in combinations)
+        {
+            items.Add(new AndroidAppGoodsSpecDto
+            {
+                Id = combination.Id,
+                CreateTime = string.Empty,
+                UpdateTime = string.Empty,
+                GoodsId = combination.ProductId,
+                Name = combination.Sku,
+                Price = combination.OverriddenPrice ?? decimal.Zero,
+                Stock = combination.StockQuantity,
+                SortNum = 0,
+                Images = new List<string>()
+            });
+        }
+
+        return Ok(new AndroidResponse<IList<AndroidAppGoodsSpecDto>>
+        {
+            Code = 1000,
+            Message = "success",
+            Data = items
+        });
+    }
+
+    /// <summary>
     /// Returns a single goods spec (SKU/variant) detail by id (upstream operation <c>admin/goods/spec/info</c> / <c>app/goods/spec/info</c>)
     /// </summary>
     /// <param name="id">Product attribute combination identifier</param>
@@ -355,6 +404,106 @@ public class AndroidAppGoodsController : ControllerBase
             Message = "success",
             Data = spec
         });
+    }
+
+    /// <summary>
+    /// Projects a nopCommerce product into the Android goods detail DTO (upstream GoodsInfoEntity)
+    /// </summary>
+    /// <param name="product">Published product</param>
+    private async Task<AndroidAppGoodsDetailDto> BuildGoodsDetailDtoAsync(Product product)
+    {
+        //absolute URLs are required because the Android image loader cannot resolve relative paths
+        var storeLocation = $"{Request.Scheme}://{Request.Host}/";
+        if (!storeLocation.EndsWith("/"))
+            storeLocation += "/";
+
+        var pictureUrls = new List<string>();
+        var pictures = await _pictureService.GetPicturesByProductIdAsync(product.Id);
+        foreach (var picture in pictures)
+        {
+            var (url, _) = await _pictureService.GetPictureUrlAsync(
+                picture, showDefaultPicture: false, storeLocation: storeLocation);
+            if (!string.IsNullOrWhiteSpace(url))
+                pictureUrls.Add(url);
+        }
+
+        var contentPics = ExtractContentPictures(product.FullDescription, storeLocation);
+        if (contentPics.Count == 0)
+            contentPics = pictureUrls;
+
+        //specs projected from product attribute combinations (empty when none are defined)
+        var specs = new List<AndroidAppGoodsSpecDto>();
+
+        return new AndroidAppGoodsDetailDto
+        {
+            Id = product.Id,
+            CreateTime = product.CreatedOnUtc.ToString("yyyy-MM-dd HH:mm:ss"),
+            UpdateTime = product.UpdatedOnUtc.ToString("yyyy-MM-dd HH:mm:ss"),
+            TypeId = 0,
+            Title = product.Name,
+            SubTitle = string.Empty,
+            MainPic = pictureUrls.FirstOrDefault() ?? string.Empty,
+            Pics = pictureUrls,
+            Price = product.Price,
+            Sold = 0,
+            Content = product.FullDescription ?? string.Empty,
+            ContentPics = contentPics,
+            Recommend = false,
+            Featured = false,
+            Status = product.Published ? 1 : 0,
+            SortNum = product.DisplayOrder,
+            Specs = specs
+        };
+    }
+
+    /// <summary>
+    /// Projects the discounts applied to a product into the Android coupon DTOs (upstream MarketCouponInfoEntity)
+    /// </summary>
+    /// <param name="product">Product with its applied discounts</param>
+    private async Task<List<AndroidAppCouponDto>> GetCouponsAsync(Product product)
+    {
+        var discounts = await _discountService.GetAppliedDiscountsAsync<DiscountProductMapping>(product);
+        var items = new List<AndroidAppCouponDto>();
+        foreach (var discount in discounts)
+        {
+            items.Add(new AndroidAppCouponDto
+            {
+                Id = discount.Id,
+                Title = discount.Name ?? string.Empty,
+                Description = discount.AdminComment ?? string.Empty,
+                Type = (int)discount.DiscountType,
+                Amount = discount.DiscountAmount,
+                Status = discount.IsActive ? 1 : 0,
+                StartTime = discount.StartDateUtc?.ToString("yyyy-MM-dd HH:mm:ss"),
+                EndTime = discount.EndDateUtc?.ToString("yyyy-MM-dd HH:mm:ss")
+            });
+        }
+        return items;
+    }
+
+    /// <summary>
+    /// Projects the product reviews of a product into the Android comment DTOs (upstream GoodsCommentEntity)
+    /// </summary>
+    /// <param name="goodsId">Product identifier</param>
+    private async Task<List<AndroidAppCommentDto>> GetCommentsAsync(long goodsId)
+    {
+        var reviews = await _productReviewService.GetAllProductReviewsAsync(productId: (int)goodsId, approved: true);
+        var items = new List<AndroidAppCommentDto>();
+        foreach (var review in reviews)
+        {
+            items.Add(new AndroidAppCommentDto
+            {
+                Id = review.Id,
+                UserId = review.CustomerId,
+                GoodsId = review.ProductId,
+                OrderId = 0,
+                Content = review.ReviewText ?? string.Empty,
+                StarCount = review.Rating,
+                Pics = new List<string>(),
+                CreateTime = review.CreatedOnUtc.ToString("yyyy-MM-dd HH:mm:ss")
+            });
+        }
+        return items;
     }
 
     /// <summary>

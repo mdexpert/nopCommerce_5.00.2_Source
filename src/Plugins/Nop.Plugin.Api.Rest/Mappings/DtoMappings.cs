@@ -441,6 +441,21 @@ namespace Nop.Plugin.Api.Rest.Mappings
 
             return detail;
         }
+        public static ProductReviewDto ToDto(this ProductReview review)
+        {
+            if (review == null) return null!;
+            return new ProductReviewDto
+            {
+                Id = review.Id,
+                ProductId = review.ProductId,
+                CustomerId = review.CustomerId,
+                Title = review.Title,
+                ReviewText = review.ReviewText,
+                Rating = review.Rating,
+                IsApproved = review.IsApproved,
+                CreatedOnUtc = review.CreatedOnUtc
+            };
+        }
     }
 }
 
