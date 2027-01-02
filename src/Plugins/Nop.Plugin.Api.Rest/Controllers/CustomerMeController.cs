@@ -89,6 +89,7 @@ public class CustomerMeController : ControllerBase
         /// Adds an address for the customer the token was issued to
         /// </summary>
         [HttpPost("addresses")]
+        [ApiExplorerSettings(IgnoreApi = true)]
         public async Task<ActionResult<AddressDto>> AddAddress([FromBody] AddressDto request)
         {
             var customer = await GetCurrentCustomerAsync();

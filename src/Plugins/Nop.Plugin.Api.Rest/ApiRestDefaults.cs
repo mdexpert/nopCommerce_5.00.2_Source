@@ -188,6 +188,20 @@ public static class ApiRestDefaults
     public static string AndroidAppRoutePrefix => "app";
 
     /// <summary>
+    /// Gets the legacy route prefix for Android goods endpoints (for example <c>admin/goods/info/page</c>)
+    /// </summary>
+    /// <remarks>
+    /// These aliases are part of the Android API contract, not the back office API, so they must
+    /// classify as Android for Swagger documents, security metadata and middleware alike.
+    /// </remarks>
+    public static string AndroidLegacyGoodsRoutePrefix => "admin/goods";
+
+    /// <summary>
+    /// Gets the legacy route prefix for Android page endpoints (for example <c>admin/page/goodsDetail</c>)
+    /// </summary>
+    public static string AndroidLegacyPageRoutePrefix => "admin/page";
+
+    /// <summary>
     /// Gets the name of the header a public store client sends to name the store it is browsing
     /// </summary>
     /// <remarks>
@@ -263,7 +277,9 @@ public static class ApiRestDefaults
         var normalized = Normalize(path);
 
         return HasSegmentPrefix(normalized, AndroidRoutePrefix)
-            || HasSegmentPrefix(normalized, AndroidAppRoutePrefix);
+            || HasSegmentPrefix(normalized, AndroidAppRoutePrefix)
+            || HasSegmentPrefix(normalized, AndroidLegacyGoodsRoutePrefix)
+            || HasSegmentPrefix(normalized, AndroidLegacyPageRoutePrefix);
     }
 
     /// <summary>
